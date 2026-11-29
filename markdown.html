@@ -1,0 +1,331 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Markdown Table Generator</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        font-family: Arial, sans-serif;
+        background: #1e1e1e;
+        color: #eee;
+        padding: 30px;
+    }
+
+    .container {
+        max-width: 1100px;
+        margin: auto;
+    }
+
+    h1, h3 {
+        margin-bottom: 15px;
+    }
+
+    .controls {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 15px 0;
+    }
+
+    button {
+        background: #303030;
+        color: white;
+        border: 1px solid #555;
+        padding: 10px 15px;
+        border-radius: 5px;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background: #484848;
+    }
+
+    table {
+        border-collapse: collapse;
+        margin-top: 20px;
+        width: 100%;
+    }
+
+    td {
+        border: 1px solid #555;
+        padding: 5px;
+    }
+
+    td input {
+        width: 100%;
+        background: #303030;
+        color: white;
+        border: none;
+        padding: 9px;
+        outline: none;
+    }
+
+    td input:focus {
+        background: #404040;
+    }
+
+    textarea {
+        width: 100%;
+        height: 250px;
+        margin-top: 10px;
+        padding: 15px;
+        background: #151515;
+        color: #b5e6b5;
+        border: 1px solid #555;
+        border-radius: 5px;
+        resize: vertical;
+        font-family: Consolas, monospace;
+        font-size: 14px;
+        line-height: 1.5;
+        white-space: pre;
+    }
+
+    .section {
+        margin-top: 30px;
+    }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Markdown Table Generator</h1>
+
+    <div class="controls">
+        <button onclick="addRow()">+ Add Row</button>
+        <button onclick="addColumn()">+ Add Column</button>
+        <button onclick="removeRow()">- Remove Row</button>
+        <button onclick="removeColumn()">- Remove Column</button>
+        <button onclick="clearTable()">Clear Table</button>
+    </div>
+
+    <div id="tableContainer"></div>
+
+    <div class="section">
+        <h3>Markdown Output</h3>
+
+        <textarea id="output" readonly></textarea>
+
+        <div class="controls">
+            <button onclick="copyOutput()">Copy Markdown</button>
+            <button onclick="downloadOutput()">Download .md</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+
+let data = [
+    ["Header 1", "Header 2", "Header 3"],
+    ["Cell 1", "Cell 2", "Cell 3"],
+    ["Cell 4", "Cell 5", "Cell 6"]
+];
+
+// Render editable table
+function renderTable() {
+
+    let html = "<table>";
+
+    data.forEach((row, r) => {
+
+        html += "<tr>";
+
+        row.forEach((cell, c) => {
+
+            html += `
+                <td>
+                    <input
+                        value="${escapeHTML(cell)}"
+                        oninput="updateCell(${r}, ${c}, this.value)"
+                    >
+                </td>
+            `;
+
+        });
+
+        html += "</tr>";
+
+    });
+
+    html += "</table>";
+
+    document.getElementById("tableContainer").innerHTML = html;
+
+    generate();
+}
+
+// Escape HTML
+function escapeHTML(str) {
+
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+
+}
+
+// Update cell
+function updateCell(row, col, value) {
+
+    data[row][col] = value;
+
+    generate();
+
+}
+
+// Add row
+function addRow() {
+
+    const cols = data[0].length;
+
+    data.push(Array(cols).fill(""));
+
+    renderTable();
+
+}
+
+// Add column
+function addColumn() {
+
+    data.forEach(row => row.push(""));
+
+    renderTable();
+
+}
+
+// Remove row
+function removeRow() {
+
+    if (data.length <= 1) return;
+
+    data.pop();
+
+    renderTable();
+
+}
+
+// Remove column
+function removeColumn() {
+
+    if (data[0].length <= 1) return;
+
+    data.forEach(row => row.pop());
+
+    renderTable();
+
+}
+
+// Clear table
+function clearTable() {
+
+    data = [
+        ["", "", ""]
+    ];
+
+    renderTable();
+
+}
+
+// Generate Markdown
+function generate() {
+
+    const cols = data[0].length;
+
+    // Calculate width of each column
+    const colWidths = Array.from({ length: cols }, (_, c) => {
+
+        return Math.max(
+            3,
+            ...data.map(row => String(row[c] ?? "").length)
+        );
+
+    });
+
+    // Format row with equal column widths
+    function formatRow(row) {
+
+        return "| " + row.map((cell, c) => {
+
+            return String(cell ?? "").padEnd(colWidths[c]);
+
+        }).join(" | ") + " |";
+
+    }
+
+    // Header
+    const header = formatRow(data[0]);
+
+    // Separators
+    const separator = "| " + colWidths.map(width => {
+
+        return "-".repeat(width);
+
+    }).join(" | ") + " |";
+
+    // Body
+    const body = data.slice(1).map(formatRow);
+
+    // Final output
+    const markdown = [
+        header,
+        separator,
+        ...body
+    ].join("\n");
+
+    document.getElementById("output").value = markdown;
+
+}
+
+// Copy Markdown
+async function copyOutput() {
+
+    const output = document.getElementById("output").value;
+
+    try {
+        await navigator.clipboard.writeText(output);
+        alert("Markdown copied!");
+    } catch (error) {
+        alert("Copy failed. Please copy manually.");
+    }
+
+}
+
+// Download Markdown
+function downloadOutput() {
+
+    const content = document.getElementById("output").value;
+
+    const blob = new Blob(
+        [content],
+        { type: "text/markdown;charset=utf-8" }
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+
+    a.href = url;
+    a.download = "table.md";
+    a.click();
+
+    URL.revokeObjectURL(url);
+
+}
+
+// Initial render
+renderTable();
+
+</script>
+
+</body>
+</html>
